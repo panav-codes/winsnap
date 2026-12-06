@@ -42,6 +42,12 @@ final class SnapController {
         var entries: [Entry]        // every window still sitting where it was snapped
         var source: Int?            // the entry the user is resizing, once known
         var lastApply: TimeInterval = 0
+        /// Which edges of the source are being dragged, and how far each sits from the
+        /// cursor. After the first check the edges follow the cursor directly, so the
+        /// neighbours keep up without waiting to read the source window back each time.
+        var right: CGFloat?, left: CGFloat?, bottom: CGFloat?, top: CGFloat?
+        /// Apps whose AXEnhancedUserInterface was switched off for the resize, to restore.
+        var enhancedUIOff: [pid_t] = []
     }
 
     /// Pixels the mouse must travel before we look at the window.
@@ -154,8 +160,9 @@ final class SnapController {
     }
 
     private func updateLinkedResize(at time: TimeInterval) {
-        guard var l = link, time - l.lastApply >= 1.0 / 60 else { return }
+        guard var l = link, time - l.lastApply >= 1.0 / 120 else { return }
         l.lastApply = time
+        let mouse = Coords.toAX(point: NSEvent.mouseLocation)
 
         if l.source == nil {
             // Find which snapped window the user is resizing: the one whose size changed.
@@ -163,6 +170,11 @@ final class SnapController {
                 guard let now = e.window.frame else { continue }
                 if abs(now.width - e.start.width) > 1 || abs(now.height - e.start.height) > 1 {
                     l.source = i
+                    let s = e.start
+                    if abs(now.maxX - s.maxX) > 0.5 { l.right = now.maxX - mouse.x }
+                    if abs(now.minX - s.minX) > 0.5 { l.left = now.minX - mouse.x }
+                    if abs(now.maxY - s.maxY) > 0.5 { l.bottom = now.maxY - mouse.y }
+                    if abs(now.minY - s.minY) > 0.5 { l.top = now.minY - mouse.y }
                     break
                 }
                 if abs(now.minX - e.start.minX) > 1 || abs(now.minY - e.start.minY) > 1 {
@@ -171,15 +183,29 @@ final class SnapController {
                 }
             }
             guard l.source != nil else { link = l; return }
+            disableEnhancedUI(&l)
         }
 
-        let src = l.entries[l.source!]
-        guard let now = src.window.frame else { link = nil; return }
-        let s = src.start
+        // The source's live frame, predicted from the cursor.
+        let s = l.entries[l.source!].start
+        var minX = s.minX, maxX = s.maxX, minY = s.minY, maxY = s.maxY
+        if let o = l.right { maxX = mouse.x + o }
+        if let o = l.left { minX = mouse.x + o }
+        if let o = l.bottom { maxY = mouse.y + o }
+        if let o = l.top { minY = mouse.y + o }
+        applyNeighbours(&l, now: CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY))
+        link = l
+    }
+
+    /// Moves the edges of every snapped neighbour that shares an edge (or an edge line)
+    /// with the source to where the source's edge is now.
+    private func applyNeighbours(_ l: inout LinkedResize, now: CGRect) {
+        guard let source = l.source else { return }
+        let s = l.entries[source].start
         let tol = 3 + Settings.gap
         let screen = Self.axScreenFrame(containing: s)
 
-        for i in l.entries.indices where i != l.source {
+        for i in l.entries.indices where i != source {
             let p = l.entries[i].start
             if let screen, !screen.contains(CGPoint(x: p.midX, y: p.midY)) { continue }
             var minX = p.minX, maxX = p.maxX, minY = p.minY, maxY = p.maxY
@@ -202,18 +228,63 @@ final class SnapController {
             }
 
             let target = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY).integral
-            guard target.width >= 50, target.height >= 50, target != l.entries[i].applied else { continue }
-            l.entries[i].window.setFrame(target)
+            let old = l.entries[i].applied
+            guard target.width >= 50, target.height >= 50, target != old else { continue }
+            Self.setFrameQuickly(l.entries[i].window, from: old, to: target)
             l.entries[i].applied = target
         }
-        link = l
     }
 
-    /// After a linked resize, the new frames count as snapped, so the windows stay linked
-    /// and still restore their old size when dragged away.
+    /// As few Accessibility calls as possible, since each one waits on the other app.
+    /// When the window shrinks, resize before moving so it never pokes past the screen
+    /// edge; when it grows, move first.
+    private static func setFrameQuickly(_ window: AXWindow, from old: CGRect, to new: CGRect) {
+        let moves = new.origin != old.origin
+        let resizes = new.size != old.size
+        if moves && resizes {
+            if new.width < old.width || new.height < old.height {
+                window.setSize(new.size)
+                window.setPosition(new.origin)
+            } else {
+                window.setPosition(new.origin)
+                window.setSize(new.size)
+            }
+        } else if moves {
+            window.setPosition(new.origin)
+        } else if resizes {
+            window.setSize(new.size)
+        }
+    }
+
+    /// Some apps (Chrome, Electron, anything that turns on AXEnhancedUserInterface for
+    /// VoiceOver) animate every frame change, which makes them trail the cursor. Rectangle
+    /// switches the attribute off while it resizes; so does this.
+    private func disableEnhancedUI(_ l: inout LinkedResize) {
+        var seen = Set<pid_t>()
+        for (i, e) in l.entries.enumerated() where i != l.source {
+            let pid = e.window.pid
+            guard seen.insert(pid).inserted else { continue }
+            let app = AXUIElementCreateApplication(pid)
+            if app.bool("AXEnhancedUserInterface") == true {
+                AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanFalse)
+                l.enhancedUIOff.append(pid)
+            }
+        }
+    }
+
+    /// After a linked resize, one last exact pass using the source's real frame (the app
+    /// may have stopped it at a minimum size), then the new frames count as snapped, so
+    /// the windows stay linked and still restore their old size when dragged away.
     private func finishLinkedResize() {
         defer { link = nil }
-        guard let l = link, l.source != nil else { return }
+        guard var l = link, let source = l.source else { return }
+        if let real = l.entries[source].window.frame {
+            applyNeighbours(&l, now: real)
+        }
+        for pid in l.enhancedUIOff {
+            AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid),
+                                         "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        }
         for e in l.entries {
             guard let frame = e.window.frame,
                   let index = records.firstIndex(where: { $0.window.isSame(as: e.window) }) else { continue }

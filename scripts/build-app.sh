@@ -13,13 +13,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP_NAME="WinSnap"
 BUNDLE_ID="com.panav.winsnap"
-APP="build/${APP_NAME}.app"
+OUT="build/${APP_NAME}.app"
+# Assemble and sign outside the repo: when the repo is in an iCloud-synced folder
+# (Desktop & Documents), the sync tags the bundle with Finder info and codesign refuses it.
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+APP="${STAGE}/${APP_NAME}.app"
 
 echo "==> Compiling (release)"
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/${APP_NAME}"
 
-echo "==> Assembling ${APP}"
+echo "==> Assembling ${OUT}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/${APP_NAME}"
@@ -52,6 +57,10 @@ else
     codesign --force --sign - "$APP"
 fi
 
+rm -rf "$OUT"
+mkdir -p build
+cp -R "$APP" "$OUT"
+
 if [[ "${1:-}" == "--install" ]]; then
     echo "==> Installing to /Applications"
     pkill -x "$APP_NAME" 2>/dev/null || true
@@ -60,4 +69,4 @@ if [[ "${1:-}" == "--install" ]]; then
     open "/Applications/${APP_NAME}.app"
 fi
 
-echo "==> Done: $APP"
+echo "==> Done: $OUT"
