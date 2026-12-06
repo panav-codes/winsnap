@@ -1,8 +1,8 @@
 import AppKit
 
 /// The Windows 11 resize effect: while snapped windows are resized together, each one is
-/// covered by a blurred panel with its app icon in the middle, and the real windows are
-/// resized once, on release. Slow apps (Chrome, Electron) then never trail the cursor.
+/// covered by a blur with its app icon in the middle, and the windows resize live under
+/// it. Slow apps (Chrome, Electron) redrawing late stay hidden behind the blur.
 @MainActor
 final class ResizeOverlay {
     private var panels: [Int: NSPanel] = [:]

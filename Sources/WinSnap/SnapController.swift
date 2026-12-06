@@ -52,7 +52,7 @@ final class SnapController: NSObject {
         var right: CGFloat?, left: CGFloat?, bottom: CGFloat?, top: CGFloat?
         /// Apps whose AXEnhancedUserInterface was switched off for the resize, to restore.
         var enhancedUIOff: [pid_t] = []
-        /// Blur-and-icon mode: neighbours are covered and only resized on release.
+        /// Blur-and-icon mode: the windows still resize live, under a blur with their icon.
         let effect: Bool
     }
 
@@ -284,11 +284,10 @@ final class SnapController: NSObject {
             let old = l.entries[i].applied
             guard target.width >= 50, target.height >= 50, target != old else { continue }
             l.entries[i].applied = target
+            Self.setFrameQuickly(l.entries[i].window, from: old, to: target)
             if l.effect {
                 if target == p { resizeCover.hide(i) }
                 else { resizeCover.show(i, frame: Coords.toCocoa(target), pid: l.entries[i].window.pid) }
-            } else {
-                Self.setFrameQuickly(l.entries[i].window, from: old, to: target)
             }
         }
     }
@@ -339,13 +338,8 @@ final class SnapController: NSObject {
         if let real = l.entries[source].window.frame {
             applyNeighbours(&l, now: real)
         }
-        if l.effect {
-            // The real resize, once, under the covers; then the covers fade away.
-            for (i, e) in l.entries.enumerated() where i != source && e.applied != e.start {
-                Self.setFrameQuickly(e.window, from: e.start, to: e.applied)
-            }
-            resizeCover.hideAll(after: 0.12)
-        }
+        // The windows resized live under the blur; let them catch up, then fade it out.
+        resizeCover.hideAll(after: 0.12)
         for pid in l.enhancedUIOff {
             AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid),
                                          "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
