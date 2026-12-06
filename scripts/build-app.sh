@@ -51,6 +51,9 @@ PLIST
 
 # App icon: Resources/AppIcon.png (1024 px, drawn from Resources/AppIcon.svg) -> .icns.
 ICON_SRC="Resources/AppIcon.png"
+if [[ ! -f "$ICON_SRC" && -f Resources/AppIcon.svg ]]; then
+    swift scripts/render-icon.swift Resources/AppIcon.svg "$ICON_SRC" || true
+fi
 if [[ -f "$ICON_SRC" ]] && command -v iconutil >/dev/null; then
     echo "==> Making app icon"
     ICONSET="${STAGE}/AppIcon.iconset"
