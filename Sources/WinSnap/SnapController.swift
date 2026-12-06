@@ -18,12 +18,14 @@ final class SnapController: NSObject {
         var lastCheck: TimeInterval = 0
         var zone: SnapZone?
         var screen: NSScreen?
+        var unsnapped = false       // a snapped window being dragged away
     }
 
     private struct SnapRecord {
         let window: AXWindow
         var snappedFrame: CGRect    // Accessibility coordinates, as the app actually applied it
         let originalSize: CGSize    // size before it was snapped
+        var repairs = 0             // times it was put back after an app shrank it
     }
 
     private let preview = PreviewOverlay()
@@ -35,6 +37,9 @@ final class SnapController: NSObject {
     private var link: LinkedResize?
     let dock = DockController()
     private var dockTimer: Timer?
+    /// Snapping hides the Dock; dragging a snapped window away brings it back, even if
+    /// other windows stay snapped (they keep their full height and sit under the Dock).
+    private var dockHidden = false
 
     /// A resize of one snapped window that drags its snapped neighbours along.
     private struct LinkedResize {
@@ -76,19 +81,15 @@ final class SnapController: NSObject {
             MainActor.assumeIsolated { self?.mouseUp() }
         }
         monitors = [down, dragged, up].compactMap { $0 }
-        // Notice focus changes, and snapped windows being closed, minimized or moved away.
+        // Notice snapped windows being closed, minimized, moved away or shrunk by their app.
         dockTimer = Timer.scheduledTimer(timeInterval: 0.5, target: self, selector: #selector(dockTick),
                                          userInfo: nil, repeats: true)
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(dockTick),
-            name: NSWorkspace.didActivateApplicationNotification, object: nil)
         refreshDock()
     }
 
     func stop() {
         dockTimer?.invalidate()
         dockTimer = nil
-        NSWorkspace.shared.notificationCenter.removeObserver(self)
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors = []
         drag = nil
@@ -130,12 +131,16 @@ final class SnapController: NSObject {
             let sizeChanged = abs(now.width - d.startFrame.width) > 1 || abs(now.height - d.startFrame.height) > 1
             let moved = abs(now.minX - d.startFrame.minX) > 1 || abs(now.minY - d.startFrame.minY) > 1
             if sizeChanged {
-                drag = nil          // a resize: handled by the linked-resize session, if any
+                // A resize: handled by the linked-resize session, if any. A lone snapped
+                // window resized by hand no longer counts as snapped.
+                if link == nil { records.removeAll { $0.window.isSame(as: d.window) } }
+                drag = nil
                 return
             }
             if moved {
                 d.decided = true
                 d.isMove = true
+                d.unsnapped = records.contains { $0.window.isSame(as: d.window) }
                 link = nil
                 restoreIfSnapped(d, current: now)
             }
@@ -154,7 +159,11 @@ final class SnapController: NSObject {
         preview.hide()
         picker.hide()
         guard let zone = d.zone, let screen = d.screen else {
-            refreshDock()       // a snapped window may just have been dragged away
+            if d.unsnapped {    // dragged out of its snap: the Dock comes back
+                records.removeAll { $0.window.isSame(as: d.window) }
+                dockHidden = false
+                refreshDock()
+            }
             return
         }
 
@@ -162,6 +171,7 @@ final class SnapController: NSObject {
         let target = Coords.toAX(zone.frame(in: dock.snapArea(for: screen), gap: Settings.gap))
         // Free the Dock's space before resizing: some apps keep their windows clear of a
         // visible Dock and would otherwise stop short of the bottom.
+        dockHidden = true
         if Settings.hideDockWhenSnapped { dock.update(anySnapped: true) }
         d.window.setFrame(target)
 
@@ -170,8 +180,6 @@ final class SnapController: NSObject {
         records.removeAll { $0.window.isSame(as: d.window) }
         records.append(SnapRecord(window: d.window, snappedFrame: applied, originalSize: sizeBefore))
         if records.count > 64 { records.removeFirst(records.count - 64) }
-        // The Dock is already hidden above; the next tick checks focus once the app has
-        // come to the front.
         settle(d.window, target: target)
     }
 
@@ -369,17 +377,30 @@ final class SnapController: NSObject {
         refreshDock()
     }
 
-    /// Hides the Dock while the window you are working in is snapped, and brings it back
-    /// as soon as you drag that window away or switch to a window that isn't snapped.
+    /// Forgets snapped windows that were closed, minimized or moved, puts back any that an
+    /// app shrank to clear a visible Dock, and applies the Dock state.
     func refreshDock() {
         guard Settings.hideDockWhenSnapped else { return }
+        for i in records.indices {
+            let r = records[i]
+            guard r.repairs < 3, let frame = r.window.frame, !r.window.isMinimized else { continue }
+            let s = r.snappedFrame
+            // Same top, sides and width, bottom pulled up by about a Dock's height: some apps
+            // (Electron, when activated) keep clear of a visible Dock. Snapped stays snapped.
+            if abs(frame.minX - s.minX) <= 2, abs(frame.minY - s.minY) <= 2, abs(frame.width - s.width) <= 2,
+               frame.height < s.height - 6, frame.height > s.height - 200 {
+                r.window.setFrame(s)
+                records[i].repairs += 1
+            }
+        }
+        let before = records.count
         records.removeAll { record in
             guard let frame = record.window.frame, !record.window.isMinimized else { return true }
             return !Self.close(frame, record.snappedFrame, tolerance: 6)
         }
-        let focused = AXWindow.focused()
-        let focusedIsSnapped = focused.map { f in records.contains { $0.window.isSame(as: f) } } ?? false
-        dock.update(anySnapped: focusedIsSnapped)
+        // A snapped window was closed, minimized or moved away: same as unsnapping it.
+        if records.count < before || records.isEmpty { dockHidden = false }
+        dock.update(anySnapped: dockHidden)
     }
 
     // MARK: - Helpers

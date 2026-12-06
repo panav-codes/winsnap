@@ -32,9 +32,9 @@ resizes the neighbours too, for halves, thirds and quarters. The windows resize 
 under a blur with their app icon while you drag, like Windows. Turn off "Blur windows while
 resizing" to see them without the blur.
 
-Dock like a taskbar: the Dock stays visible, and hides while the window you are working
-in is snapped (snapped windows use its space). It comes back as soon as you drag that
-window away or switch to a window that isn't snapped. Your own Dock setting is put back
+Dock like a taskbar: the Dock stays visible until you snap a window, then hides (snapped
+windows use its space). Drag a snapped window out and the Dock comes back; any windows
+still snapped keep their full height under it. Your own Dock setting is put back
 when WinSnap quits. Toggle it in the menu.
 
 Not yet: menu bar controls, keyboard shortcuts.

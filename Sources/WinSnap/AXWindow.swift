@@ -7,14 +7,6 @@ import ApplicationServices
 struct AXWindow {
     let element: AXUIElement
 
-    /// The window the user is working in: the frontmost app's focused window.
-    static func focused() -> AXWindow? {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              let element = AXUIElementCreateApplication(pid).element(kAXFocusedWindowAttribute)
-        else { return nil }
-        return AXWindow(element: element)
-    }
-
     /// The window under a point (Accessibility coordinates), if any.
     static func at(point: CGPoint) -> AXWindow? {
         let systemWide = AXUIElementCreateSystemWide()
