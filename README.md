@@ -57,33 +57,47 @@ the gap between windows and launch at login.
 
 ## Install
 
+Takes about five minutes. No Xcode, no Apple account.
+
+1. **Open Terminal** (press ⌘ Space, type Terminal, press Return).
+2. **Install Apple's free developer tools** (skip if you've done this before):
+   ```bash
+   xcode-select --install
+   ```
+   Click **Install** in the window that appears and wait for it to finish.
+3. **Download and install WinSnap** by pasting this and pressing Return:
+   ```bash
+   git clone https://github.com/panav-codes/winsnap.git && cd winsnap && ./scripts/build-app.sh --install
+   ```
+   WinSnap opens by itself and its icon appears in the menu bar.
+4. **Allow Accessibility.** When macOS asks, open **System Settings > Privacy & Security >
+   Accessibility** and switch on **WinSnap**. Snapping starts within a second.
+5. **Turn off macOS's own tiling** so the two don't fight: **System Settings > Desktop &
+   Dock**, under Windows, switch off the three "Drag windows…" / "Hold ⌥ key…" tiling options.
+
+That's it. Drag any window to a screen edge.
+
+**Optional extras** (all from the WinSnap menu bar icon):
+
+- **Launch at login**: tick it so WinSnap starts with your Mac.
+- **Live window previews in Snap Assist**: choose **Show window previews in suggestions…**
+  and allow **Screen Recording** (macOS 14 or later).
+- Quit any other window manager you use (Rectangle, Magnet, Swish and so on).
+
+### Updating
+
 ```bash
-git clone https://github.com/panav-codes/winsnap.git
-cd winsnap
-./scripts/make-signing-cert.sh        # optional, once: keeps permissions across updates
-./scripts/build-app.sh --install      # builds, copies to /Applications and launches
+cd winsnap && git pull && ./scripts/build-app.sh --install
 ```
 
-Then:
+macOS ties permissions to an app's signature, so after an update it may ask for
+Accessibility again. To avoid that, run this once before you build (it creates a private
+signing certificate in your keychain, used only on your Mac; enter your password and click
+**Always Allow** if asked):
 
-1. When asked, allow **Accessibility** for WinSnap in **System Settings > Privacy &
-   Security > Accessibility**. Snapping starts within a second.
-2. Optional: for live window previews, choose **Show window previews in suggestions…** in
-   the WinSnap menu and allow **Screen Recording**.
-3. Tick **Launch at login** in the WinSnap menu.
-4. Turn off macOS's own tiling so the two don't fight: **System Settings > Desktop & Dock >
-   Windows**, switch off "Drag windows to left or right edge of screen to tile", "Drag
-   windows to menu bar to fill screen" and "Hold ⌥ key while dragging windows to tile".
-5. Quit any other window manager (Rectangle, Magnet, Swish and so on).
-
-To update: `git pull && ./scripts/build-app.sh --install`.
-
-About `make-signing-cert.sh`: macOS ties permissions to an app's signature. Without a
-stable signature, every rebuild looks like a new app and you have to grant Accessibility
-again. The script creates a private, self-signed code-signing certificate in your login
-keychain, used only by the build script on your Mac. The first build may ask to use it:
-enter your password and click **Always Allow**. You can delete it in Keychain Access at
-any time. Signing in to Xcode with an Apple ID also works.
+```bash
+./scripts/make-signing-cert.sh
+```
 
 ## Troubleshooting
 
