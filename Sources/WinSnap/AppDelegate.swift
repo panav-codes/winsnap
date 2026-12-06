@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                               on: Settings.hideDockWhenSnapped))
         }
         menu.addItem(item("Show layouts at the top edge", #selector(toggleLayoutPicker), on: Settings.layoutPicker))
-        menu.addItem(item("Blur windows while resizing", #selector(toggleResizeEffect), on: Settings.resizeEffect))
+        menu.addItem(item("Cover windows while resizing", #selector(toggleResizeEffect), on: Settings.resizeEffect))
         menu.addItem(item("Restore size when dragged away", #selector(toggleRestore), on: Settings.restoreOnUnsnap))
         menu.addItem(item("Bottom edge snaps to thirds (ultrawide)", #selector(toggleThirds), on: Settings.bottomEdgeThirds))
 
