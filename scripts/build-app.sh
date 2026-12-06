@@ -1,0 +1,63 @@
+#!/bin/bash
+# Builds WinSnap.app and, with --install, copies it to /Applications and opens it.
+#
+#   ./scripts/build-app.sh            build into ./build/WinSnap.app
+#   ./scripts/build-app.sh --install  build, install to /Applications, launch
+#
+# Signing: uses your "Apple Development" certificate if one exists (created when you sign
+# in to Xcode > Settings > Accounts). That keeps the Accessibility permission across
+# rebuilds. Without one it falls back to ad-hoc signing, and macOS will ask for the
+# permission again after every rebuild.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+APP_NAME="WinSnap"
+BUNDLE_ID="com.panav.winsnap"
+APP="build/${APP_NAME}.app"
+
+echo "==> Compiling (release)"
+swift build -c release
+BIN="$(swift build -c release --show-bin-path)/${APP_NAME}"
+
+echo "==> Assembling ${APP}"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/${APP_NAME}"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>${APP_NAME}</string>
+    <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+    <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
+    <key>CFBundleExecutable</key><string>${APP_NAME}</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+
+IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 'Apple Development' | sed -E 's/.*"(.*)"/\1/' || true)"
+if [[ -n "$IDENTITY" ]]; then
+    echo "==> Signing with: $IDENTITY"
+    codesign --force --options runtime --sign "$IDENTITY" "$APP"
+else
+    echo "==> No Apple Development certificate found; signing ad-hoc."
+    echo "    You will need to re-grant Accessibility after each rebuild."
+    codesign --force --sign - "$APP"
+fi
+
+if [[ "${1:-}" == "--install" ]]; then
+    echo "==> Installing to /Applications"
+    pkill -x "$APP_NAME" 2>/dev/null || true
+    rm -rf "/Applications/${APP_NAME}.app"
+    cp -R "$APP" /Applications/
+    open "/Applications/${APP_NAME}.app"
+fi
+
+echo "==> Done: $APP"

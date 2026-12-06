@@ -1,1 +1,69 @@
-# winsnap
+# WinSnap
+
+Windows 11-style window snapping for macOS, mouse first. A small menu bar app built on the
+Accessibility API.
+
+Plan and feasibility: [Windows-style window snapping for Mac](https://claude.ai/artifact/HE9YgNJ7bqfaTtqX1sLMSN)
+
+## Phase 1: drag snapping (this version)
+
+Drag a window by its title bar and let go at a screen edge:
+
+| Drag to | Result |
+| --- | --- |
+| Left or right edge | Left or right half |
+| Left or right edge, top or bottom 20% | Quarter in that corner |
+| Top edge, left or right 10% | Top-left or top-right quarter |
+| Top edge, middle | Maximize (fills the screen above the Dock, below the menu bar) |
+| Bottom edge, on an ultrawide screen | Left, centre or right third, by where the cursor is |
+
+A translucent preview shows where the window will land. Dragging a snapped window away
+gives it back its earlier size, like Windows.
+
+Menu bar icon settings: on/off, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
+12 px), gap between windows (0, 4 or 8 px), launch at login.
+
+Not in this phase: linked resizing, the blur-and-icon resize effect, the layouts picker,
+menu bar and Dock controls, keyboard shortcuts.
+
+## One-time setup on the Mac
+
+1. Install **Xcode** from the App Store, open it once and accept the licence.
+2. In **Xcode > Settings > Accounts**, sign in with your Apple ID. This creates the free
+   "Apple Development" certificate the build script signs with, so macOS keeps the
+   Accessibility permission between rebuilds.
+3. In **System Settings > Desktop & Dock > Windows**, turn off:
+   - Drag windows to left or right edge of screen to tile
+   - Drag windows to menu bar to fill screen
+   - Hold ⌥ key while dragging windows to tile
+4. Quit Rectangle, Swish and Hammerspoon, and remove them from
+   **System Settings > General > Login Items**.
+
+## Build and run
+
+```bash
+git clone https://github.com/panav-codes/winsnap.git
+cd winsnap
+./scripts/build-app.sh --install
+```
+
+On first launch macOS asks for Accessibility permission. Open
+**System Settings > Privacy & Security > Accessibility**, turn on **WinSnap**, and snapping
+starts within a second (no restart needed). Then tick **Launch at login** in the WinSnap
+menu.
+
+To update later: `git pull && ./scripts/build-app.sh --install`.
+
+## If something is off
+
+- **Nothing snaps:** check the menu says "WinSnap is running". If it asks for permission
+  even though WinSnap is ticked, remove WinSnap from the Accessibility list with −, then
+  relaunch it and grant it again.
+- **Windows snap twice or jump:** macOS tiling or another window manager is still on.
+- **Top edge maximize fights the menu bar:** turn off "Drag windows to menu bar to fill
+  screen" (step 3 above).
+- **Bottom edge opens the Dock instead:** with the Dock on auto-hide at the bottom, both
+  react to the bottom edge. Move the Dock to the left or right, or turn off bottom-edge
+  thirds in the menu.
+
+Please report what you see with a screenshot or short screen recording.
