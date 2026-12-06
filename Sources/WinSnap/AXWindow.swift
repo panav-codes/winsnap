@@ -34,6 +34,10 @@ struct AXWindow {
         element.string(kAXSubroleAttribute) == kAXStandardWindowSubrole
     }
 
+    var isMinimized: Bool {
+        element.bool(kAXMinimizedAttribute) ?? false
+    }
+
     var isFullScreen: Bool {
         element.bool("AXFullScreen") ?? false
     }

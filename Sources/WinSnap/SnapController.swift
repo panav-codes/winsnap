@@ -8,7 +8,7 @@ import AppKit
 /// not, it is being moved. If a snapped window's size changes instead, the other snapped
 /// windows that share the edge being dragged are resized along with it (linked resize).
 @MainActor
-final class SnapController {
+final class SnapController: NSObject {
     private struct Drag {
         let window: AXWindow
         let startFrame: CGRect      // Accessibility coordinates
@@ -31,6 +31,8 @@ final class SnapController {
     private var drag: Drag?
     private var records: [SnapRecord] = []
     private var link: LinkedResize?
+    let dock = DockController()
+    private var dockTimer: Timer?
 
     /// A resize of one snapped window that drags its snapped neighbours along.
     private struct LinkedResize {
@@ -70,9 +72,15 @@ final class SnapController {
             MainActor.assumeIsolated { self?.mouseUp() }
         }
         monitors = [down, dragged, up].compactMap { $0 }
+        // Notice snapped windows being closed, minimized or moved away by other means.
+        dockTimer = Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(dockTick),
+                                         userInfo: nil, repeats: true)
+        refreshDock()
     }
 
     func stop() {
+        dockTimer?.invalidate()
+        dockTimer = nil
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors = []
         drag = nil
@@ -135,7 +143,7 @@ final class SnapController {
         guard let zone = d.zone, let screen = d.screen else { return }
 
         let sizeBefore = d.window.frame?.size ?? d.startFrame.size
-        let target = Coords.toAX(zone.frame(in: screen.visibleFrame, gap: Settings.gap))
+        let target = Coords.toAX(zone.frame(in: dock.snapArea(for: screen), gap: Settings.gap))
         d.window.setFrame(target)
 
         // Remember what the app actually applied (it may enforce a minimum size).
@@ -143,6 +151,7 @@ final class SnapController {
         records.removeAll { $0.window.isSame(as: d.window) }
         records.append(SnapRecord(window: d.window, snappedFrame: applied, originalSize: sizeBefore))
         if records.count > 64 { records.removeFirst(records.count - 64) }
+        refreshDock()
     }
 
     // MARK: - Linked resize
@@ -303,6 +312,24 @@ final class SnapController {
         return Coords.screen(containing: center).map { Coords.toAX($0.frame) }
     }
 
+    // MARK: - Dock
+
+    @objc private func dockTick() {
+        guard drag == nil, link == nil else { return }   // never mid-drag
+        refreshDock()
+    }
+
+    /// Hides the Dock while any window is still where WinSnap snapped it, shows it
+    /// otherwise.
+    func refreshDock() {
+        guard Settings.hideDockWhenSnapped else { return }
+        records.removeAll { record in
+            guard let frame = record.window.frame, !record.window.isMinimized else { return true }
+            return !Self.close(frame, record.snappedFrame, tolerance: 6)
+        }
+        dock.update(anySnapped: !records.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func updateZone(_ d: inout Drag, mouse: CGPoint) {
@@ -312,7 +339,7 @@ final class SnapController {
         d.zone = zone
         d.screen = screen
         if let zone {
-            preview.show(frame: zone.frame(in: screen.visibleFrame, gap: Settings.gap), growingFrom: mouse)
+            preview.show(frame: zone.frame(in: dock.snapArea(for: screen), gap: Settings.gap), growingFrom: mouse)
         } else {
             preview.hide()
         }

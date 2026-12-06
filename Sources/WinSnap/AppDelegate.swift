@@ -23,6 +23,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         requestPermissionAndStart()
+        handleTerminationSignals()
+    }
+
+    /// `pkill` (used by the build script) sends SIGTERM, which skips
+    /// applicationWillTerminate. Catch it so the user's Dock setting is still put back.
+    private var signalSources: [DispatchSourceSignal] = []
+    private func handleTerminationSignals() {
+        for sig in [SIGTERM, SIGINT] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            source.setEventHandler { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.snap.dock.restoreUserSetting()
+                    exit(0)
+                }
+            }
+            source.resume()
+            signalSources.append(source)
+        }
     }
 
     // MARK: - Accessibility permission
@@ -59,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item("Snap windows by dragging", #selector(toggleEnabled), on: Settings.enabled))
+        if snap.dock.isAvailable {
+            menu.addItem(item("Hide Dock while windows are snapped", #selector(toggleDock),
+                              on: Settings.hideDockWhenSnapped))
+        }
         menu.addItem(item("Restore size when dragged away", #selector(toggleRestore), on: Settings.restoreOnUnsnap))
         menu.addItem(item("Bottom edge snaps to thirds (ultrawide)", #selector(toggleThirds), on: Settings.bottomEdgeThirds))
 
@@ -111,6 +134,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleEnabled() { Settings.enabled.toggle() }
+    @objc private func toggleDock() {
+        Settings.hideDockWhenSnapped.toggle()
+        if Settings.hideDockWhenSnapped {
+            snap.refreshDock()
+        } else {
+            snap.dock.restoreUserSetting()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        snap.dock.restoreUserSetting()
+    }
+
     @objc private func toggleRestore() { Settings.restoreOnUnsnap.toggle() }
     @objc private func toggleThirds() { Settings.bottomEdgeThirds.toggle() }
 

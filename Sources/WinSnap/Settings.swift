@@ -12,6 +12,7 @@ enum Settings {
             "gap": 0.0,                // px between snapped windows; 0 = edge to edge like Windows
             "restoreOnUnsnap": true,   // drag a snapped window away -> it gets its old size back
             "bottomEdgeThirds": true,  // on wide screens, the bottom edge snaps to thirds
+            "hideDockWhenSnapped": true, // Dock visible until a window is snapped, like a taskbar
         ])
     }
 
@@ -42,5 +43,10 @@ enum Settings {
     static var bottomEdgeThirds: Bool {
         get { defaults.bool(forKey: "bottomEdgeThirds") }
         set { defaults.set(newValue, forKey: "bottomEdgeThirds") }
+    }
+
+    static var hideDockWhenSnapped: Bool {
+        get { defaults.bool(forKey: "hideDockWhenSnapped") }
+        set { defaults.set(newValue, forKey: "hideDockWhenSnapped") }
     }
 }
