@@ -5,9 +5,10 @@
 #   ./scripts/build-app.sh --install  build, install to /Applications, launch
 #
 # Signing: uses your "Apple Development" certificate if one exists (created when you sign
-# in to Xcode > Settings > Accounts). That keeps the Accessibility permission across
-# rebuilds. Without one it falls back to ad-hoc signing, and macOS will ask for the
-# permission again after every rebuild.
+# in to Xcode > Settings > Accounts), otherwise the private "WinSnap Local Signing"
+# certificate from scripts/make-signing-cert.sh. Either keeps the Accessibility and Screen
+# Recording permissions across rebuilds. Without both it falls back to ad-hoc signing, and
+# macOS will ask for the permissions again after every rebuild.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -48,9 +49,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 'Apple Development' | sed -E 's/.*"(.*)"/\1/' || true)"
+LOCAL_IDENTITY="WinSnap Local Signing"
 if [[ -n "$IDENTITY" ]]; then
     echo "==> Signing with: $IDENTITY"
     codesign --force --options runtime --sign "$IDENTITY" "$APP"
+elif security find-certificate -c "$LOCAL_IDENTITY" >/dev/null 2>&1; then
+    echo "==> Signing with: $LOCAL_IDENTITY"
+    codesign --force --sign "$LOCAL_IDENTITY" "$APP"
 else
     echo "==> No Apple Development certificate found; signing ad-hoc."
     echo "    You will need to re-grant Accessibility after each rebuild."

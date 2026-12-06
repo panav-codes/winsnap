@@ -46,10 +46,11 @@ Not yet: menu bar controls, keyboard shortcuts.
 
 ## One-time setup on the Mac
 
-1. Install **Xcode** from the App Store, open it once and accept the licence.
-2. In **Xcode > Settings > Accounts**, sign in with your Apple ID. This creates the free
-   "Apple Development" certificate the build script signs with, so macOS keeps the
-   Accessibility permission between rebuilds.
+1. Install the Command Line Tools (`xcode-select --install`), or full Xcode.
+2. Run `./scripts/make-signing-cert.sh` once. It creates a private code-signing
+   certificate in your login keychain that the build script signs with, so macOS keeps
+   the Accessibility and Screen Recording permissions between rebuilds. (Signing in to
+   Xcode > Settings > Accounts with an Apple ID works too.)
 3. In **System Settings > Desktop & Dock > Windows**, turn off:
    - Drag windows to left or right edge of screen to tile
    - Drag windows to menu bar to fill screen
