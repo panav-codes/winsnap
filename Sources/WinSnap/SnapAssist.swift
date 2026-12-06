@@ -86,17 +86,25 @@ final class SnapAssist {
         blur.layer?.cornerRadius = 12
         blur.layer?.masksToBounds = true
         panel.contentView = blur
+        // Darken what shows through, so the tiles stand out from the window behind.
+        let tint = NSView(frame: blur.bounds)
+        tint.autoresizingMask = [.width, .height]
+        tint.wantsLayer = true
+        tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+        blur.addSubview(tint)
 
-        // Grid: the largest tiles (4:3, at most 260 wide) that fit every candidate.
-        let pad: CGFloat = 16
+        // Grid: the column count that gives the largest tiles (4:3 picture plus a title
+        // line, at most 320 wide) while every candidate still fits.
+        let pad: CGFloat = 20
         let n = candidates.count
+        let usableH = frame.height - 40                // room for the hint line at the top
         var cols = 1, tileW: CGFloat = 0, tileH: CGFloat = 0
         for c in 1...max(1, n) {
             let rows = (n + c - 1) / c
-            let w = min(260, (frame.width - pad * CGFloat(c + 1)) / CGFloat(c))
-            let h = w * 0.75
-            cols = c; tileW = w; tileH = h
-            if CGFloat(rows) * h + pad * CGFloat(rows + 1) <= frame.height { break }
+            var w = min(320, (frame.width - pad * CGFloat(c + 1)) / CGFloat(c))
+            let maxH = (usableH - pad * CGFloat(rows + 1)) / CGFloat(rows)
+            if w * 0.75 + 28 > maxH { w = (maxH - 28) / 0.75 }
+            if w > tileW { cols = c; tileW = w; tileH = w * 0.75 + 28 }
         }
         let rows = (n + cols - 1) / cols
         let gridW = CGFloat(cols) * tileW + CGFloat(cols - 1) * pad
@@ -123,6 +131,17 @@ final class SnapAssist {
             tiles.append(tile)
         }
 
+        if !Self.previewsAllowed {
+            let hint = NSTextField(labelWithString:
+                "For live window previews, choose “Show window previews in suggestions…” in the WinSnap menu.")
+            hint.textColor = NSColor.white.withAlphaComponent(0.6)
+            hint.font = .systemFont(ofSize: 11)
+            hint.alignment = .center
+            hint.lineBreakMode = .byTruncatingTail
+            hint.frame = CGRect(x: 12, y: frame.height - 30, width: frame.width - 24, height: 16)
+            blur.addSubview(hint)
+        }
+
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
@@ -140,6 +159,7 @@ final class SnapAssist {
     }
 
     func dismiss() {
+        generation += 1                     // stops the preview refresh
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
         panel?.orderOut(nil)
@@ -152,15 +172,25 @@ final class SnapAssist {
         panel?.frame.contains(point) ?? false
     }
 
+    static var previewsAllowed: Bool {
+        if #available(macOS 14.0, *) { return CGPreflightScreenCaptureAccess() }
+        return false
+    }
+
+    /// Pictures of the windows, refreshed about once a second while Snap Assist is open,
+    /// so videos and changing pages stay live.
     private func loadThumbnails(for windows: [AXWindow]) {
-        guard #available(macOS 14.0, *), CGPreflightScreenCaptureAccess() else { return }
+        guard #available(macOS 14.0, *), Self.previewsAllowed else { return }
         let specs = windows.map { (pid: $0.pid, frame: $0.frame ?? .zero) }
         let current = generation
         Task { @MainActor [weak self] in
-            let images = await WindowThumbnails.capture(specs)
-            guard let self, self.generation == current else { return }
-            for (i, image) in images where i < self.tiles.count {
-                self.tiles[i].setThumbnail(image)
+            while true {
+                let images = await WindowThumbnails.capture(specs)
+                guard let self, self.generation == current, self.isShowing else { return }
+                for (i, image) in images where i < self.tiles.count {
+                    self.tiles[i].setThumbnail(image)
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
     }
@@ -206,7 +236,7 @@ final class AssistTile: NSView {
         wantsLayer = true
         layer?.cornerRadius = 10
 
-        let labelHeight: CGFloat = 22
+        let labelHeight: CGFloat = 24
         imageView.image = icon
         imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.frame = CGRect(x: 10, y: labelHeight + 6, width: frame.width - 20,
@@ -230,7 +260,7 @@ final class AssistTile: NSView {
     required init?(coder: NSCoder) { nil }
 
     func setThumbnail(_ image: NSImage) {
-        imageView.frame = CGRect(x: 10, y: 28, width: bounds.width - 20, height: bounds.height - 38)
+        imageView.frame = CGRect(x: 8, y: 28, width: bounds.width - 16, height: bounds.height - 34)
         imageView.image = image
         imageView.wantsLayer = true
         imageView.layer?.cornerRadius = 6
