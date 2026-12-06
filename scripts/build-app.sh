@@ -38,6 +38,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
     <key>CFBundleExecutable</key><string>${APP_NAME}</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -47,6 +48,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# App icon: Resources/AppIcon.png (1024 px, drawn from Resources/AppIcon.svg) -> .icns.
+ICON_SRC="Resources/AppIcon.png"
+if [[ -f "$ICON_SRC" ]] && command -v iconutil >/dev/null; then
+    echo "==> Making app icon"
+    ICONSET="${STAGE}/AppIcon.iconset"
+    mkdir -p "$ICONSET"
+    for size in 16 32 128 256 512; do
+        sips -z "$size" "$size" "$ICON_SRC" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+        sips -z $((size * 2)) $((size * 2)) "$ICON_SRC" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+fi
 
 IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 'Apple Development' | sed -E 's/.*"(.*)"/\1/' || true)"
 LOCAL_IDENTITY="WinSnap Local Signing"
@@ -71,6 +85,7 @@ if [[ "${1:-}" == "--install" ]]; then
     pkill -x "$APP_NAME" 2>/dev/null || true
     rm -rf "/Applications/${APP_NAME}.app"
     cp -R "$APP" /Applications/
+    touch "/Applications/${APP_NAME}.app"      # nudge Finder to pick up a new icon
     open "/Applications/${APP_NAME}.app"
 fi
 

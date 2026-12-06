@@ -14,11 +14,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ("None (edge to edge)", 0), ("Small (4 px)", 4), ("Medium (8 px)", 8),
     ]
 
+    /// The menu bar glyph, matching the app icon: a snapped window on the left and a
+    /// dashed space on the right waiting to be filled. A template, so it follows the
+    /// menu bar's light or dark appearance.
+    private static func menuBarIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 14), flipped: false) { _ in
+            NSColor.black.set()
+            NSBezierPath(roundedRect: NSRect(x: 1, y: 1, width: 7.5, height: 12), xRadius: 2, yRadius: 2).fill()
+            let space = NSBezierPath(roundedRect: NSRect(x: 10.6, y: 1.6, width: 6.4, height: 10.8),
+                                     xRadius: 2, yRadius: 2)
+            space.lineWidth = 1.2
+            let dash: [CGFloat] = [2.2, 1.4]
+            space.setLineDash(dash, count: 2, phase: 0)
+            space.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.register()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "rectangle.split.2x1",
-                                           accessibilityDescription: "WinSnap")
+        statusItem.button?.image = Self.menuBarIcon()
+        statusItem.button?.setAccessibilityLabel("WinSnap")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
