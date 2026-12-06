@@ -27,6 +27,8 @@ final class SnapController: NSObject {
     }
 
     private let preview = PreviewOverlay()
+    private let picker = LayoutPicker()
+    private let resizeCover = ResizeOverlay()
     private var monitors: [Any] = []
     private var drag: Drag?
     private var records: [SnapRecord] = []
@@ -50,6 +52,8 @@ final class SnapController: NSObject {
         var right: CGFloat?, left: CGFloat?, bottom: CGFloat?, top: CGFloat?
         /// Apps whose AXEnhancedUserInterface was switched off for the resize, to restore.
         var enhancedUIOff: [pid_t] = []
+        /// Blur-and-icon mode: neighbours are covered and only resized on release.
+        let effect: Bool
     }
 
     /// Pixels the mouse must travel before we look at the window.
@@ -89,6 +93,8 @@ final class SnapController: NSObject {
         monitors = []
         drag = nil
         preview.hide()
+        picker.hide()
+        resizeCover.hideAll(after: 0)
     }
 
     // MARK: - Mouse events
@@ -96,6 +102,8 @@ final class SnapController: NSObject {
     private func mouseDown() {
         drag = nil
         link = nil
+        picker.hide()
+        resizeCover.hideAll(after: 0)
         guard Settings.enabled else { return }
         let mouse = NSEvent.mouseLocation
         startLinkSession()
@@ -144,6 +152,7 @@ final class SnapController: NSObject {
         defer { drag = nil }
         guard let d = drag, d.isMove else { return }
         preview.hide()
+        picker.hide()
         guard let zone = d.zone, let screen = d.screen else {
             refreshDock()       // a snapped window may just have been dragged away
             return
@@ -195,7 +204,7 @@ final class SnapController: NSObject {
             guard let frame = record.window.frame, Self.close(frame, record.snappedFrame) else { continue }
             entries.append(.init(window: record.window, start: frame, applied: frame))
         }
-        if entries.count >= 2 { link = LinkedResize(entries: entries) }
+        if entries.count >= 2 { link = LinkedResize(entries: entries, effect: Settings.resizeEffect) }
     }
 
     private func updateLinkedResize(at time: TimeInterval) {
@@ -232,7 +241,12 @@ final class SnapController: NSObject {
         if let o = l.left { minX = mouse.x + o }
         if let o = l.bottom { maxY = mouse.y + o }
         if let o = l.top { minY = mouse.y + o }
-        applyNeighbours(&l, now: CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY))
+        let now = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        if l.effect, now.width >= 50, now.height >= 50 {
+            let source = l.entries[l.source!]
+            resizeCover.show(l.source!, frame: Coords.toCocoa(now), pid: source.window.pid)
+        }
+        applyNeighbours(&l, now: now)
         link = l
     }
 
@@ -269,8 +283,13 @@ final class SnapController: NSObject {
             let target = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY).integral
             let old = l.entries[i].applied
             guard target.width >= 50, target.height >= 50, target != old else { continue }
-            Self.setFrameQuickly(l.entries[i].window, from: old, to: target)
             l.entries[i].applied = target
+            if l.effect {
+                if target == p { resizeCover.hide(i) }
+                else { resizeCover.show(i, frame: Coords.toCocoa(target), pid: l.entries[i].window.pid) }
+            } else {
+                Self.setFrameQuickly(l.entries[i].window, from: old, to: target)
+            }
         }
     }
 
@@ -320,6 +339,13 @@ final class SnapController: NSObject {
         if let real = l.entries[source].window.frame {
             applyNeighbours(&l, now: real)
         }
+        if l.effect {
+            // The real resize, once, under the covers; then the covers fade away.
+            for (i, e) in l.entries.enumerated() where i != source && e.applied != e.start {
+                Self.setFrameQuickly(e.window, from: e.start, to: e.applied)
+            }
+            resizeCover.hideAll(after: 0.12)
+        }
         for pid in l.enhancedUIOff {
             AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid),
                                          "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
@@ -366,7 +392,17 @@ final class SnapController: NSObject {
 
     private func updateZone(_ d: inout Drag, mouse: CGPoint) {
         guard let screen = Coords.screen(containing: mouse) else { return }
-        let zone = SnapZone.detect(mouse: mouse, screenFrame: screen.frame)
+        var zone = SnapZone.detect(mouse: mouse, screenFrame: screen.frame)
+        if Settings.layoutPicker {
+            // Touching the top edge drops the layouts down; they stay while the cursor
+            // is on or near them.
+            if zone == .maximize || picker.isNear(mouse) {
+                picker.show(on: screen)
+                if let cell = picker.zone(at: mouse) { zone = cell }
+            } else {
+                picker.hide()
+            }
+        }
         guard zone != d.zone || screen != d.screen else { return }
         d.zone = zone
         d.screen = screen

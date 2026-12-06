@@ -82,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item("Hide Dock while windows are snapped", #selector(toggleDock),
                               on: Settings.hideDockWhenSnapped))
         }
+        menu.addItem(item("Show layouts at the top edge", #selector(toggleLayoutPicker), on: Settings.layoutPicker))
+        menu.addItem(item("Blur windows while resizing", #selector(toggleResizeEffect), on: Settings.resizeEffect))
         menu.addItem(item("Restore size when dragged away", #selector(toggleRestore), on: Settings.restoreOnUnsnap))
         menu.addItem(item("Bottom edge snaps to thirds (ultrawide)", #selector(toggleThirds), on: Settings.bottomEdgeThirds))
 
@@ -149,6 +151,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleRestore() { Settings.restoreOnUnsnap.toggle() }
     @objc private func toggleThirds() { Settings.bottomEdgeThirds.toggle() }
+    @objc private func toggleLayoutPicker() { Settings.layoutPicker.toggle() }
+    @objc private func toggleResizeEffect() { Settings.resizeEffect.toggle() }
 
     @objc private func setSensitivity(_ sender: NSMenuItem) {
         Settings.edgeThreshold = sensitivityOptions[sender.tag].px

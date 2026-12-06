@@ -12,27 +12,32 @@ Drag a window by its title bar and let go at a screen edge:
 | Drag to | Result |
 | --- | --- |
 | Left or right edge | Left or right half |
-| Left or right edge, top or bottom 20% | Quarter in that corner |
-| Top edge, left or right 10% | Top-left or top-right quarter |
-| Top edge, middle | Maximize (fills the screen above the Dock, below the menu bar) |
+| Left or right edge, right in a corner (top or bottom 6%) | Quarter in that corner |
+| Top edge, very left or right end | Top-left or top-right quarter |
+| Top edge, middle | Maximize, and the layouts picker drops down (see below) |
 | Bottom edge, on an ultrawide screen | Left, centre or right third, by where the cursor is |
 
 A translucent preview shows where the window will land. Dragging a snapped window away
 gives it back its earlier size, like Windows.
 
-Menu bar icon settings: on/off, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
+Menu bar icon settings: on/off, layouts picker, resize blur, Dock hiding, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
 12 px), gap between windows (0, 4 or 8 px), launch at login.
 
+Layouts picker: touching the top edge drops down a small bar of layouts, like Windows 11.
+Move onto a cell and let go to snap there. On an ultrawide screen: halves, thirds, 2/3 + 1/3,
+1/3 + 2/3 and 1/4 + 1/2 + 1/4. Let go at the top edge itself to maximize.
+
 Linked resizing: once two or more windows are snapped, dragging the edge between them
-resizes the neighbours live, for halves, thirds and quarters.
+resizes the neighbours too, for halves, thirds and quarters. By default the windows are
+covered with a blur and their app icon while you drag, and resized once on release, like
+Windows. Turn off "Blur windows while resizing" to resize them live instead.
 
 Dock like a taskbar: the Dock stays visible, and hides while the window you are working
 in is snapped (snapped windows use its space). It comes back as soon as you drag that
 window away or switch to a window that isn't snapped. Your own Dock setting is put back
 when WinSnap quits. Toggle it in the menu.
 
-Not in this phase: the blur-and-icon resize effect, the layouts picker,
-menu bar and Dock controls, keyboard shortcuts.
+Not yet: menu bar controls, keyboard shortcuts.
 
 ## One-time setup on the Mac
 
