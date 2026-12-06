@@ -94,14 +94,14 @@ final class SnapAssist {
         blur.addSubview(tint)
 
         // Grid: the column count that gives the largest tiles (4:3 picture plus a title
-        // line, at most 320 wide) while every candidate still fits.
+        // line, up to 45% of the space wide) while every candidate still fits.
         let pad: CGFloat = 20
         let n = candidates.count
         let usableH = frame.height - 40                // room for the hint line at the top
         var cols = 1, tileW: CGFloat = 0, tileH: CGFloat = 0
         for c in 1...max(1, n) {
             let rows = (n + c - 1) / c
-            var w = min(320, (frame.width - pad * CGFloat(c + 1)) / CGFloat(c))
+            var w = min(frame.width * 0.45, (frame.width - pad * CGFloat(c + 1)) / CGFloat(c))
             let maxH = (usableH - pad * CGFloat(rows + 1)) / CGFloat(rows)
             if w * 0.75 + 28 > maxH { w = (maxH - 28) / 0.75 }
             if w > tileW { cols = c; tileW = w; tileH = w * 0.75 + 28 }
@@ -212,7 +212,7 @@ enum WindowThumbnails {
             }) ?? sameApp.first(where: { abs($0.frame.width - spec.frame.width) < 4 && abs($0.frame.height - spec.frame.height) < 4 })
             else { continue }
             let config = SCStreamConfiguration()
-            let width = min(window.frame.width, 640)
+            let width = min(window.frame.width, 1200)
             config.width = Int(width)
             config.height = Int(width * window.frame.height / max(window.frame.width, 1))
             config.showsCursor = false
@@ -248,7 +248,7 @@ final class AssistTile: NSView {
         label.alignment = .center
         label.lineBreakMode = .byTruncatingTail
         label.textColor = .white
-        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.font = .systemFont(ofSize: 13, weight: .medium)
         label.frame = CGRect(x: 8, y: 4, width: frame.width - 16, height: labelHeight - 4)
         addSubview(label)
 
