@@ -1,7 +1,7 @@
 import AppKit
 
 /// The Windows 11 resize effect: while snapped windows are resized together, each one is
-/// covered by a plain panel with its app icon in the middle, and the real windows are
+/// covered by a blurred panel with its app icon in the middle, and the real windows are
 /// resized once, on release. Slow apps (Chrome, Electron) then never trail the cursor.
 @MainActor
 final class ResizeOverlay {
@@ -62,39 +62,29 @@ final class ResizeOverlay {
         panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
         panel.isReleasedWhenClosed = false
 
-        // A solid cover in the system window colour (light or dark mode). A see-through
-        // blur would show the desktop wherever a window is about to grow into.
-        let cover = CoverView()
-        cover.wantsLayer = true
-        cover.layer?.cornerRadius = 10
-        cover.layer?.masksToBounds = true
-        cover.layer?.borderWidth = 1
-        cover.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        let blur = NSVisualEffectView()
+        blur.material = .fullScreenUI
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.wantsLayer = true
+        blur.layer?.cornerRadius = 10
+        blur.layer?.masksToBounds = true
+        blur.layer?.borderWidth = 1
+        blur.layer?.borderColor = NSColor.white.withAlphaComponent(0.2).cgColor
 
         let image = NSRunningApplication(processIdentifier: pid)?.icon
             ?? NSImage(named: NSImage.applicationIconName) ?? NSImage()
         let icon = NSImageView(image: image)
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.translatesAutoresizingMaskIntoConstraints = false
-        cover.addSubview(icon)
+        blur.addSubview(icon)
         NSLayoutConstraint.activate([
-            icon.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
+            icon.centerXAnchor.constraint(equalTo: blur.centerXAnchor),
+            icon.centerYAnchor.constraint(equalTo: blur.centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: 72),
             icon.heightAnchor.constraint(equalToConstant: 72),
         ])
-        panel.contentView = cover
+        panel.contentView = blur
         return panel
-    }
-}
-
-/// Fills itself with the window background colour, following light and dark mode.
-private final class CoverView: NSView {
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-        }
     }
 }

@@ -29,8 +29,8 @@ Move onto a cell and let go to snap there. On an ultrawide screen: halves, third
 
 Linked resizing: once two or more windows are snapped, dragging the edge between them
 resizes the neighbours too, for halves, thirds and quarters. By default the windows are
-covered with a plain tile and their app icon while you drag, and resized once on release, like
-Windows. Turn off "Cover windows while resizing" to resize them live instead.
+covered with a blur and their app icon while you drag, and resized once on release, like
+Windows. Turn off "Blur windows while resizing" to resize them live instead.
 
 Dock like a taskbar: the Dock stays visible, and hides while the window you are working
 in is snapped (snapped windows use its space). It comes back as soon as you drag that
