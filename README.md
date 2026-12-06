@@ -6,6 +6,10 @@
 
 <p align="center">Windows 11-style window snapping for macOS, built for the mouse.</p>
 
+<p align="center">
+  <img src="docs/snap-assist-full.png" alt="A window snapped to the left half while Snap Assist offers live previews of other windows for the right half">
+</p>
+
 WinSnap is a small menu bar app. Drag a window to a screen edge and it snaps into place,
 the way it does on Windows: halves, thirds on ultrawide screens, a layouts bar at the top
 edge, Snap Assist to fill the empty space, and resizing that moves neighbouring windows
@@ -30,6 +34,8 @@ ultrawide screens (a quarters grid on regular ones).
 **Snap Assist.** After a snap, the empty space shows your other windows. Click one to fill
 it; Esc or a click elsewhere closes it. With Screen Recording allowed, the tiles are live
 previews of each window; otherwise they show the app icon and title.
+
+<img src="docs/snap-assist.png" width="560" alt="Snap Assist showing live previews of Safari, Finder and System Settings">
 
 **Linked resizing.** Drag the edge between two snapped windows and the neighbour follows.
 While you drag, the windows are covered by a blur with their app icon, like Windows, so
