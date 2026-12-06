@@ -1,72 +1,103 @@
-# WinSnap
+<p align="center">
+  <img src="Resources/AppIcon.png" width="128" alt="WinSnap icon">
+</p>
 
-Windows 11-style window snapping for macOS, mouse first. A small menu bar app built on the
-Accessibility API.
+<h1 align="center">WinSnap</h1>
 
-Plan and feasibility: [Windows-style window snapping for Mac](https://claude.ai/artifact/HE9YgNJ7bqfaTtqX1sLMSN)
+<p align="center">Windows 11-style window snapping for macOS, built for the mouse.</p>
 
-## Phase 1: drag snapping (this version)
+WinSnap is a small menu bar app. Drag a window to a screen edge and it snaps into place,
+the way it does on Windows: halves, thirds on ultrawide screens, a layouts bar at the top
+edge, Snap Assist to fill the empty space, and resizing that moves neighbouring windows
+together. No keyboard shortcuts to learn.
 
-Drag a window by its title bar and let go at a screen edge:
+## Features
+
+**Drag to snap.** Drag a window by its title bar and let go at an edge. A translucent
+preview shows where it will land.
 
 | Drag to | Result |
 | --- | --- |
 | Left or right edge | Left or right half |
-| Left or right edge, top or bottom 20% | Quarter in that corner |
-| Top edge, left or right 10% | Top-left or top-right quarter |
-| Top edge, middle | Maximize (fills the screen above the Dock, below the menu bar) |
-| Bottom edge, on an ultrawide screen | Left, centre or right third, by where the cursor is |
+| Left or right edge, right in a corner | Quarter in that corner |
+| Top edge | Maximize, and the layouts bar drops down |
+| Bottom edge, on an ultrawide screen | Left, centre or right third |
 
-A translucent preview shows where the window will land. Dragging a snapped window away
-gives it back its earlier size, like Windows.
+**Layouts bar.** Touching the top edge drops down a bar of layouts. Move onto a cell and
+let go to snap there: halves, 2/3 + 1/3, 1/3 + 2/3, plus thirds and 1/4 + 1/2 + 1/4 on
+ultrawide screens (a quarters grid on regular ones).
 
-Menu bar icon settings: on/off, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
-12 px), gap between windows (0, 4 or 8 px), launch at login.
+**Snap Assist.** After a snap, the empty space shows your other windows. Click one to fill
+it; Esc or a click elsewhere closes it. With Screen Recording allowed, the tiles are live
+previews of each window; otherwise they show the app icon and title.
 
-Linked resizing: once two or more windows are snapped, dragging the edge between them
-resizes the neighbours live, for halves, thirds and quarters.
+**Linked resizing.** Drag the edge between two snapped windows and the neighbour follows.
+While you drag, the windows are covered by a blur with their app icon, like Windows, so
+slow apps never look torn.
 
-Not in this phase: the blur-and-icon resize effect, the layouts picker,
-menu bar and Dock controls, keyboard shortcuts.
+**Dock like a taskbar.** The Dock stays visible until you snap a window, then hides so
+snapped windows get the full height. Drag a snapped window out and it comes back. Your own
+Dock setting is restored when WinSnap quits.
 
-## One-time setup on the Mac
+**Unsnap to restore.** Dragging a snapped window away gives it back its earlier size.
 
-1. Install **Xcode** from the App Store, open it once and accept the licence.
-2. In **Xcode > Settings > Accounts**, sign in with your Apple ID. This creates the free
-   "Apple Development" certificate the build script signs with, so macOS keeps the
-   Accessibility permission between rebuilds.
-3. In **System Settings > Desktop & Dock > Windows**, turn off:
-   - Drag windows to left or right edge of screen to tile
-   - Drag windows to menu bar to fill screen
-   - Hold ⌥ key while dragging windows to tile
-4. Quit Rectangle, Swish and Hammerspoon, and remove them from
-   **System Settings > General > Login Items**.
+Everything can be switched on or off from the menu bar icon, along with edge sensitivity,
+the gap between windows and launch at login.
 
-## Build and run
+## Requirements
+
+- macOS 13 Ventura or later (live previews in Snap Assist need macOS 14 Sonoma or later)
+- Apple's Command Line Tools: `xcode-select --install` (or full Xcode)
+
+## Install
 
 ```bash
 git clone https://github.com/panav-codes/winsnap.git
 cd winsnap
-./scripts/build-app.sh --install
+./scripts/make-signing-cert.sh        # optional, once: keeps permissions across updates
+./scripts/build-app.sh --install      # builds, copies to /Applications and launches
 ```
 
-On first launch macOS asks for Accessibility permission. Open
-**System Settings > Privacy & Security > Accessibility**, turn on **WinSnap**, and snapping
-starts within a second (no restart needed). Then tick **Launch at login** in the WinSnap
-menu.
+Then:
 
-To update later: `git pull && ./scripts/build-app.sh --install`.
+1. When asked, allow **Accessibility** for WinSnap in **System Settings > Privacy &
+   Security > Accessibility**. Snapping starts within a second.
+2. Optional: for live window previews, choose **Show window previews in suggestions…** in
+   the WinSnap menu and allow **Screen Recording**.
+3. Tick **Launch at login** in the WinSnap menu.
+4. Turn off macOS's own tiling so the two don't fight: **System Settings > Desktop & Dock >
+   Windows**, switch off "Drag windows to left or right edge of screen to tile", "Drag
+   windows to menu bar to fill screen" and "Hold ⌥ key while dragging windows to tile".
+5. Quit any other window manager (Rectangle, Magnet, Swish and so on).
 
-## If something is off
+To update: `git pull && ./scripts/build-app.sh --install`.
 
-- **Nothing snaps:** check the menu says "WinSnap is running". If it asks for permission
-  even though WinSnap is ticked, remove WinSnap from the Accessibility list with −, then
-  relaunch it and grant it again.
-- **Windows snap twice or jump:** macOS tiling or another window manager is still on.
-- **Top edge maximize fights the menu bar:** turn off "Drag windows to menu bar to fill
-  screen" (step 3 above).
-- **Bottom edge opens the Dock instead:** with the Dock on auto-hide at the bottom, both
-  react to the bottom edge. Move the Dock to the left or right, or turn off bottom-edge
-  thirds in the menu.
+About `make-signing-cert.sh`: macOS ties permissions to an app's signature. Without a
+stable signature, every rebuild looks like a new app and you have to grant Accessibility
+again. The script creates a private, self-signed code-signing certificate in your login
+keychain, used only by the build script on your Mac. The first build may ask to use it:
+enter your password and click **Always Allow**. You can delete it in Keychain Access at
+any time. Signing in to Xcode with an Apple ID also works.
 
-Please report what you see with a screenshot or short screen recording.
+## Troubleshooting
+
+- **Nothing snaps.** Check the menu says "WinSnap is running". If it keeps asking for
+  permission while WinSnap is ticked, remove WinSnap from the Accessibility list with −,
+  add it again with +, and relaunch.
+- **Windows snap twice or jump.** macOS tiling or another window manager is still on.
+- **Top edge fights the menu bar.** Turn off "Drag windows to menu bar to fill screen".
+- **Bottom edge opens the Dock instead of thirds.** With the Dock on auto-hide at the
+  bottom, both react to that edge. Move the Dock to a side, or turn off bottom-edge thirds
+  in the menu.
+
+## How it works
+
+WinSnap is a Swift Package (no Xcode project). It watches mouse drags with global event
+monitors, moves and resizes other apps' windows through the Accessibility API, draws its
+previews and Snap Assist in borderless panels, and captures window previews with
+ScreenCaptureKit. `scripts/build-app.sh` turns the build into a signed `.app`.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). WinSnap is an independent project and is not affiliated with
+Microsoft or Apple.
