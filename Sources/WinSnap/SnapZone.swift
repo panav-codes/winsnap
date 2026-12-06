@@ -47,26 +47,27 @@ enum SnapZone: Equatable {
     }
 
     /// The target frame inside `visible` (the screen's visibleFrame, which excludes the
-    /// menu bar and Dock when they are shown).
+    /// menu bar and Dock when they are shown). Column and row edges are rounded from the
+    /// same grid lines, so neighbouring zones share an edge exactly with no overlap.
     func frame(in visible: CGRect, gap: CGFloat) -> CGRect {
-        let v = visible.insetBy(dx: gap / 2, dy: gap / 2)
-        let halfW = v.width / 2
-        let halfH = v.height / 2
-        let thirdW = v.width / 3
-
-        let rect: CGRect
-        switch self {
-        case .maximize:    rect = v
-        case .leftHalf:    rect = CGRect(x: v.minX, y: v.minY, width: halfW, height: v.height)
-        case .rightHalf:   rect = CGRect(x: v.midX, y: v.minY, width: halfW, height: v.height)
-        case .topLeft:     rect = CGRect(x: v.minX, y: v.midY, width: halfW, height: halfH)
-        case .topRight:    rect = CGRect(x: v.midX, y: v.midY, width: halfW, height: halfH)
-        case .bottomLeft:  rect = CGRect(x: v.minX, y: v.minY, width: halfW, height: halfH)
-        case .bottomRight: rect = CGRect(x: v.midX, y: v.minY, width: halfW, height: halfH)
-        case .leftThird:   rect = CGRect(x: v.minX, y: v.minY, width: thirdW, height: v.height)
-        case .centerThird: rect = CGRect(x: v.minX + thirdW, y: v.minY, width: thirdW, height: v.height)
-        case .rightThird:  rect = CGRect(x: v.minX + 2 * thirdW, y: v.minY, width: thirdW, height: v.height)
+        // (column, columns, row, rows); Cocoa y grows upwards, so row 0 is the bottom row.
+        let (col, cols, row, rows): (Int, Int, Int, Int) = switch self {
+        case .maximize:    (0, 1, 0, 1)
+        case .leftHalf:    (0, 2, 0, 1)
+        case .rightHalf:   (1, 2, 0, 1)
+        case .topLeft:     (0, 2, 1, 2)
+        case .topRight:    (1, 2, 1, 2)
+        case .bottomLeft:  (0, 2, 0, 2)
+        case .bottomRight: (1, 2, 0, 2)
+        case .leftThird:   (0, 3, 0, 1)
+        case .centerThird: (1, 3, 0, 1)
+        case .rightThird:  (2, 3, 0, 1)
         }
-        return rect.insetBy(dx: gap / 2, dy: gap / 2).integral
+        let x0 = (visible.minX + visible.width * CGFloat(col) / CGFloat(cols)).rounded()
+        let x1 = (visible.minX + visible.width * CGFloat(col + 1) / CGFloat(cols)).rounded()
+        let y0 = (visible.minY + visible.height * CGFloat(row) / CGFloat(rows)).rounded()
+        let y1 = (visible.minY + visible.height * CGFloat(row + 1) / CGFloat(rows)).rounded()
+        let rect = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+        return rect.insetBy(dx: gap / 2, dy: gap / 2)
     }
 }
