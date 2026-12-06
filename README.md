@@ -23,7 +23,10 @@ gives it back its earlier size, like Windows.
 Menu bar icon settings: on/off, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
 12 px), gap between windows (0, 4 or 8 px), launch at login.
 
-Not in this phase: linked resizing, the blur-and-icon resize effect, the layouts picker,
+Linked resizing: once two or more windows are snapped, dragging the edge between them
+resizes the neighbours live, for halves, thirds and quarters.
+
+Not in this phase: the blur-and-icon resize effect, the layouts picker,
 menu bar and Dock controls, keyboard shortcuts.
 
 ## One-time setup on the Mac
