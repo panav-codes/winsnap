@@ -15,6 +15,7 @@ enum Settings {
             "hideDockWhenSnapped": true, // Dock visible until a window is snapped, like a taskbar
             "layoutPicker": true,      // top edge shows Windows 11 style snap layouts
             "resizeEffect": true,      // blur + app icon over windows resized together
+            "snapAssist": true,        // after a snap, offer other windows for the empty space
         ])
     }
 
@@ -50,6 +51,11 @@ enum Settings {
     static var layoutPicker: Bool {
         get { defaults.bool(forKey: "layoutPicker") }
         set { defaults.set(newValue, forKey: "layoutPicker") }
+    }
+
+    static var snapAssist: Bool {
+        get { defaults.bool(forKey: "snapAssist") }
+        set { defaults.set(newValue, forKey: "snapAssist") }
     }
 
     static var resizeEffect: Bool {

@@ -84,6 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(item("Show layouts at the top edge", #selector(toggleLayoutPicker), on: Settings.layoutPicker))
         menu.addItem(item("Blur windows while resizing", #selector(toggleResizeEffect), on: Settings.resizeEffect))
+        menu.addItem(item("Suggest windows for the empty space", #selector(toggleSnapAssist), on: Settings.snapAssist))
+        if Settings.snapAssist, !CGPreflightScreenCaptureAccess() {
+            menu.addItem(item("Show window previews in suggestions…", #selector(requestScreenRecording)))
+        }
         menu.addItem(item("Restore size when dragged away", #selector(toggleRestore), on: Settings.restoreOnUnsnap))
         menu.addItem(item("Bottom edge snaps to thirds (ultrawide)", #selector(toggleThirds), on: Settings.bottomEdgeThirds))
 
@@ -153,6 +157,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleThirds() { Settings.bottomEdgeThirds.toggle() }
     @objc private func toggleLayoutPicker() { Settings.layoutPicker.toggle() }
     @objc private func toggleResizeEffect() { Settings.resizeEffect.toggle() }
+    @objc private func toggleSnapAssist() { Settings.snapAssist.toggle() }
+
+    /// Window pictures in Snap Assist need Screen Recording. Ask once; if macOS has
+    /// already been asked, open the settings page instead.
+    @objc private func requestScreenRecording() {
+        if !CGRequestScreenCaptureAccess(),
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
 
     @objc private func setSensitivity(_ sender: NSMenuItem) {
         Settings.edgeThreshold = sensitivityOptions[sender.tag].px

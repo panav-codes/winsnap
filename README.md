@@ -20,12 +20,17 @@ Drag a window by its title bar and let go at a screen edge:
 A translucent preview shows where the window will land. Dragging a snapped window away
 gives it back its earlier size, like Windows.
 
-Menu bar icon settings: on/off, layouts picker, resize blur, Dock hiding, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
+Menu bar icon settings: on/off, layouts picker, Snap Assist, resize blur, Dock hiding, restore size, bottom-edge thirds, edge sensitivity (2, 5 or
 12 px), gap between windows (0, 4 or 8 px), launch at login.
 
 Layouts picker: touching the top edge drops down a small bar of layouts, like Windows 11.
 Move onto a cell and let go to snap there. On an ultrawide screen: halves, thirds, 2/3 + 1/3,
 1/3 + 2/3 and 1/4 + 1/2 + 1/4. Let go at the top edge itself to maximize.
+
+Snap Assist: after you snap a window to a half, a third or a layout cell, the empty
+space shows your other windows. Click one to fill it; Esc or a click elsewhere closes it.
+Tiles show app icons and titles; to see pictures of the windows instead, choose "Show
+window previews in suggestions…" in the menu and allow Screen Recording (macOS 14+).
 
 Linked resizing: once two or more windows are snapped, dragging the edge between them
 resizes the neighbours too, for halves, thirds and quarters. The windows resize live

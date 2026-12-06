@@ -34,6 +34,8 @@ final class LayoutPicker {
     private let view = LayoutPickerView()
     private(set) var isShowing = false
     private var screen: NSScreen?
+    /// All cells of the layout under the cursor, after `zone(at:)`; Snap Assist fills the rest.
+    private(set) var hitLayout: [SnapZone]?
     /// Where the panel sits once shown (Cocoa coordinates), for hit testing.
     private var shownFrame: CGRect = .zero
 
@@ -125,6 +127,7 @@ final class LayoutPicker {
             view.highlighted = hit
             view.needsDisplay = true
         }
+        hitLayout = hit.map { view.layouts[$0.layout].cells }
         return hit.map { view.layouts[$0.layout].cells[$0.cell] }
     }
 }

@@ -19,6 +19,7 @@ final class SnapController: NSObject {
         var zone: SnapZone?
         var screen: NSScreen?
         var unsnapped = false       // a snapped window being dragged away
+        var layoutCells: [SnapZone]? // the picker layout the zone came from, if any
     }
 
     private struct SnapRecord {
@@ -31,6 +32,11 @@ final class SnapController: NSObject {
     private let preview = PreviewOverlay()
     private let picker = LayoutPicker()
     private let resizeCover = ResizeOverlay()
+    private let assist = SnapAssist()
+    /// Zones still empty after a snap, filled one at a time through Snap Assist.
+    private var assistQueue: [SnapZone] = []
+    private var assistScreen: NSScreen?
+    private var assistPlaced: [AXWindow] = []   // windows already placed in this layout
     private var monitors: [Any] = []
     private var drag: Drag?
     private var records: [SnapRecord] = []
@@ -96,6 +102,7 @@ final class SnapController: NSObject {
         preview.hide()
         picker.hide()
         resizeCover.hideAll(after: 0)
+        assist.dismiss()
     }
 
     // MARK: - Mouse events
@@ -105,6 +112,10 @@ final class SnapController: NSObject {
         link = nil
         picker.hide()
         resizeCover.hideAll(after: 0)
+        if assist.isShowing, !assist.contains(NSEvent.mouseLocation) {
+            assist.dismiss()            // a click anywhere else closes Snap Assist
+            assistQueue = []
+        }
         guard Settings.enabled else { return }
         let mouse = NSEvent.mouseLocation
         startLinkSession()
@@ -181,6 +192,59 @@ final class SnapController: NSObject {
         records.append(SnapRecord(window: d.window, snappedFrame: applied, originalSize: sizeBefore))
         if records.count > 64 { records.removeFirst(records.count - 64) }
         settle(d.window, target: target)
+        if Settings.snapAssist { startAssist(after: zone, layout: d.layoutCells, screen: screen, snapped: d.window) }
+    }
+
+    // MARK: - Snap Assist
+
+    /// Queues the zones the snap left empty: the other half, the other thirds, or the
+    /// other cells of the picked layout. Quarters and maximize leave nothing to fill.
+    private func startAssist(after zone: SnapZone, layout: [SnapZone]?, screen: NSScreen, snapped: AXWindow) {
+        let rest: [SnapZone]
+        if let layout {
+            rest = layout.filter { $0 != zone }
+        } else {
+            switch zone {
+            case .leftHalf: rest = [.rightHalf]
+            case .rightHalf: rest = [.leftHalf]
+            case .leftThird: rest = [.centerThird, .rightThird]
+            case .centerThird: rest = [.leftThird, .rightThird]
+            case .rightThird: rest = [.leftThird, .centerThird]
+            default: rest = []
+            }
+        }
+        assistQueue = rest
+        assistScreen = screen
+        assistPlaced = [snapped]
+        showNextAssist()
+    }
+
+    private func showNextAssist() {
+        guard let screen = assistScreen, !assistQueue.isEmpty else { return }
+        let zone = assistQueue.removeFirst()
+        let candidates = SnapAssist.candidates(on: screen, excluding: assistPlaced)
+        guard !candidates.isEmpty else {
+            assistQueue = []
+            return
+        }
+        let frame = zone.frame(in: dock.snapArea(for: screen), gap: Settings.gap)
+        assist.show(in: frame, candidates: candidates) { [weak self] window in
+            self?.assistPicked(window, zone: zone, screen: screen)
+        }
+    }
+
+    private func assistPicked(_ window: AXWindow, zone: SnapZone, screen: NSScreen) {
+        let sizeBefore = window.frame?.size ?? .zero
+        let target = Coords.toAX(zone.frame(in: dock.snapArea(for: screen), gap: Settings.gap))
+        window.setFrame(target)
+        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        NSRunningApplication(processIdentifier: window.pid)?.activate(options: [])
+        let applied = window.frame ?? target
+        records.removeAll { $0.window.isSame(as: window) }
+        records.append(SnapRecord(window: window, snappedFrame: applied, originalSize: sizeBefore))
+        settle(window, target: target)
+        assistPlaced.append(window)
+        showNextAssist()
     }
 
     /// The Dock takes a moment to slide away, and an app that kept its window clear of it
@@ -408,12 +472,16 @@ final class SnapController: NSObject {
     private func updateZone(_ d: inout Drag, mouse: CGPoint) {
         guard let screen = Coords.screen(containing: mouse) else { return }
         var zone = SnapZone.detect(mouse: mouse, screenFrame: screen.frame)
+        d.layoutCells = nil
         if Settings.layoutPicker {
             // Touching the top edge drops the layouts down; they stay while the cursor
             // is on or near them.
             if zone == .maximize || picker.isNear(mouse) {
                 picker.show(on: screen)
-                if let cell = picker.zone(at: mouse) { zone = cell }
+                if let cell = picker.zone(at: mouse) {
+                    zone = cell
+                    d.layoutCells = picker.hitLayout
+                }
             } else {
                 picker.hide()
             }
