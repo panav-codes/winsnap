@@ -26,9 +26,10 @@ Menu bar icon settings: on/off, restore size, bottom-edge thirds, edge sensitivi
 Linked resizing: once two or more windows are snapped, dragging the edge between them
 resizes the neighbours live, for halves, thirds and quarters.
 
-Dock like a taskbar: the Dock stays visible until a window is snapped, hides while any
-window is snapped (snapped windows use its space), and comes back when none are. Your
-own Dock setting is put back when WinSnap quits. Toggle it in the menu.
+Dock like a taskbar: the Dock stays visible, and hides while the window you are working
+in is snapped (snapped windows use its space). It comes back as soon as you drag that
+window away or switch to a window that isn't snapped. Your own Dock setting is put back
+when WinSnap quits. Toggle it in the menu.
 
 Not in this phase: the blur-and-icon resize effect, the layouts picker,
 menu bar and Dock controls, keyboard shortcuts.

@@ -1,8 +1,7 @@
 import AppKit
 
-/// Windows-taskbar-like Dock behaviour: the Dock stays visible while nothing is snapped,
-/// slides away as soon as a window is snapped, and comes back once no snapped windows
-/// are left.
+/// Windows-taskbar-like Dock behaviour: the Dock stays visible, slides away while the
+/// focused window is snapped, and comes back when you leave that window or unsnap it.
 ///
 /// It switches the Dock's own auto-hide setting through CoreDock, the private function
 /// pair System Settings itself uses. That is instant, needs no extra permission and does
