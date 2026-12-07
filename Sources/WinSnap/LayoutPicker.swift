@@ -74,7 +74,11 @@ final class LayoutPicker {
         view.tileSize = CGSize(width: 96, height: max(36, (96 / aspect).rounded()))
         view.highlighted = nil
         let size = view.contentSize
-        let top = screen.visibleFrame.maxY - 8
+        // Sit below the menu bar even when it auto-hides: it slides down while the
+        // pointer is at the top edge and would otherwise cover the picker.
+        let menuBar = max(screen.frame.maxY - screen.visibleFrame.maxY,
+                          NSApp.mainMenu?.menuBarHeight ?? 0, NSStatusBar.system.thickness, screen.safeAreaInsets.top)
+        let top = screen.frame.maxY - menuBar - 8
         shownFrame = CGRect(x: (screen.frame.midX - size.width / 2).rounded(), y: top - size.height,
                             width: size.width, height: size.height)
         self.screen = screen
